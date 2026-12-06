@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IMPOSTER – Das Partyspiel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* Grundlegende Schriftart & Dark Mode Styling */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Subtiler Hintergrund-Glow */
+        .bg-mesh {
+            background-color: #0f172a;
+            background-image: 
+                radial-gradient(at 15% 15%, rgba(139, 92, 246, 0.16) 0px, transparent 50%),
+                radial-gradient(at 85% 85%, rgba(244, 63, 94, 0.14) 0px, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(16, 185, 129, 0.08) 0px, transparent 60%);
+        }
+
+        /* 3D Karten-Flip Animation */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1.5rem;
+        }
+        .flip-card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Sanfte Einblend-Animationen */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-screen {
+            animation: fadeSlideUp 0.35s ease-out forwards;
+        }
+
+        /* Pulsierender Glow für den Imposter */
+        @keyframes pulseCrimson {
+            0%, 100% { box-shadow: 0 0 25px rgba(244, 63, 94, 0.35); }
+            50% { box-shadow: 0 0 45px rgba(244, 63, 94, 0.65); }
+        }
+        .glow-imposter {
+            animation: pulseCrimson 2.2s infinite;
+        }
+
+        @keyframes pulseEmerald {
+            0%, 100% { box-shadow: 0 0 25px rgba(16, 185, 129, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(16, 185, 129, 0.55); }
+        }
+        .glow-crewmate {
+            animation: pulseEmerald 2.2s infinite;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-mesh min-h-screen flex flex-col items-center justify-between p-4 sm:p-6">
+
+    <!-- Hauptcontainer (Mobile-First zentriert) -->
+    <div class="w-full max-w-md mx-auto flex-1 flex flex-col justify-between">
+        
+        <!-- Header -->
+        <header class="flex items-center justify-between py-2 mb-4">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-violet-600 flex items-center justify-center shadow-lg shadow-rose-500/20">
+                    <!-- Inline SVG Spy/Mask Icon -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-4.5 0-8 2.5-8 6 0 2.2 1.2 4.1 3 5.2V17a2 2 0 002 2h6a2 2 0 002-2v-2.8c1.8-1.1 3-3 3-5.2 0-3.5-3.5-6-8-6z"/>
+                        <circle cx="9" cy="10" r="1.2" fill="currentColor"/>
+                        <circle cx="15" cy="10" r="1.2" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-wider bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+                        IMPOSTER
+                    </h1>
+                    <p class="text-[11px] font-medium text-slate-400 uppercase tracking-widest">Pass & Play Edition</p>
+                </div>
+            </div>
+
+            <!-- Reset / Home Button (sichtbar während des Spiels) -->
+            <button id="headerHomeBtn" onclick="confirmReturnHome()" class="hidden px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700/80 transition active:scale-95">
+                Menü
+            </button>
+        </header>
+
+        <!-- Inline Toast / Benachrichtigungsbanner (statt alert()) -->
+        <div id="toastBox" class="hidden mb-4 px-4 py-3 rounded-2xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-sm font-medium flex items-center justify-between shadow-lg animate-screen">
+            <span id="toastMessage">Hinweis</span>
+            <button onclick="hideToast()" class="ml-3 text-rose-300 hover:text-white font-bold">&times;</button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SCREEN 1: SETUP (SPIELER & THEMENAUSWAHL)                 -->
+        <!-- ========================================================= -->
+        <main id="screen-setup" class="flex-1 flex flex-col gap-5 animate-screen">
+            
+            <!-- Spieler-Verwaltung -->
+            <section class="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span>👥 Spieler</span>
+                        <span id="playerCountBadge" class="px-2 py-0.5 text-xs rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">4</span>
+                    </h2>
+                    <span class="text-xs text-slate-400">Min. 3 Spieler</span>
+                </div>
+
+                <!-- Eingabefeld für neuen Spieler -->
+                <div class="flex gap-2 mb-3">
+                    <input 
+                        type="text" 
+                        id="newPlayerInput" 
+                        placeholder="Spielername eingeben..." 
+                        maxlength="20"
+                        onkeypress="if(event.key === 'Enter') addPlayer()"
+                        class="flex-1 bg-slate-800/90 border border-slate-700 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/30 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition"
+                    >
+                    <button 
+                        onclick="addPlayer()" 
+                        class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-95 text-white font-bold text-sm shadow-lg shadow-violet-600/25 transition"
+                    >
+                        +
+                    </button>
+                </div>
+
+                <!-- Liste der Spieler -->
+                <div id="playerListContainer" class="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                    <!-- Wird dynamisch befüllt -->
+                </div>
+            </section>
+
+            <!-- Themen-Auswahl (Mehrfachauswahl!) -->
+            <section class="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl p-5 shadow-xl flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300">🎯 Themen wählen</h2>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="selectAllThemes(true)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300 border border-slate-700 transition">
+                            Alle
+                        </button>
+                        <button onclick="selectAllThemes(false)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300 border border-slate-700 transition">
+                            Keine
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-[11px] text-slate-400">Mehrfachauswahl möglich</span>
+                    <span id="selectedThemeWordCount" class="text-xs text-emerald-400 font-semibold">0 Wörter im Pool</span>
+                </div>
+
+                <!-- Grid der 12 Themen + eigene Dateien -->
+                <div id="themeGrid" class="grid grid-cols-2 gap-2.5 mb-3 max-h-64 overflow-y-auto pr-1">
+                    <!-- Wird dynamisch gerendert -->
+                </div>
+
+                <!-- Custom .txt Datei Upload -->
+                <div class="mt-auto pt-2 border-t border-slate-800/80">
+                    <label for="customTxtUpload" class="flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-dashed border-slate-600 hover:border-violet-400 cursor-pointer transition">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-lg">📄</span>
+                            <div>
+                                <p id="customFileName" class="text-xs font-semibold text-slate-200">Eigene .txt Datei hinzufügen</p>
+                                <p class="text-[10px] text-slate-400">Format: Wort Tipp (pro Zeile)</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-violet-400">Upload</span>
+                    </label>
+                    <input type="file" id="customTxtUpload" accept=".txt" class="hidden" onchange="handleFileUpload(event)">
+                </div>
+            </section>
+
+            <!-- Start Button -->
+            <button 
+                onclick="startGame()" 
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-rose-600 hover:from-violet-500 hover:to-rose-500 active:scale-[0.98] text-white font-extrabold text-base tracking-wide shadow-xl shadow-rose-600/25 transition"
+            >
+                SPIEL STARTEN 🚀
+            </button>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- SCREEN 2: PASS-AND-PLAY REVEAL (GEHEIMES WORT ZEIGEN)     -->
+        <!-- ========================================================= -->
+        <main id="screen-reveal" class="hidden flex-1 flex flex-col justify-between py-2 animate-screen">
+            
+            <!-- Fortschrittsanzeige -->
+            <div class="text-center">
+                <span id="revealProgressText" class="inline-block px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs font-semibold text-slate-300 mb-2">
+                    Spieler 1 von 4
+                </span>
+                <p class="text-xs text-slate-400 uppercase tracking-widest">Gib das Gerät weiter an</p>
+                <h2 id="currentRevealPlayerName" class="text-3xl font-black text-white mt-1 tracking-tight">
+                    Spielername
+                </h2>
+            </div>
+
+            <!-- 3D Flip-Karte -->
+            <div class="perspective-1000 w-full h-80 my-6">
+                <div id="roleFlipCard" class="flip-card-inner">
+                    
+                    <!-- VORDERSEITE: Verdeckte Karte -->
+                    <div class="flip-card-front bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-slate-700/90 shadow-2xl flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-20 h-20 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center mb-4 shadow-inner">
+                            <span class="text-4xl">🔒</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-white mb-1">Geheime Rolle</h3>
+                        <p class="text-sm text-slate-400 max-w-[230px]">
+                            Stelle sicher, dass niemand sonst auf den Bildschirm schaut!
+                        </p>
+                    </div>
+
+                    <!-- RÜCKSEITE: Aufgedeckte Rolle (Crewmate oder Imposter) -->
+                    <div id="roleCardBack" class="flip-card-back border-2 shadow-2xl flex flex-col items-center justify-center p-6 text-center">
+                        <div id="roleBadgeIcon" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl mb-3 shadow-lg">
+                            🕵️
+                        </div>
+                        <p id="roleTitleText" class="text-xs font-black uppercase tracking-widest mb-2">
+                            DU BIST CREWMATE
+                        </p>
+                        
+                        <div class="w-full py-4 px-3 rounded-2xl bg-slate-950/50 border border-white/10 my-2">
+                            <p id="roleWordLabel" class="text-[11px] uppercase tracking-wider text-slate-300 mb-1">
+                                Geheimes Wort
+                            </p>
+                            <p id="roleSecretWord" class="text-3xl font-black tracking-tight text-white break-words">
+                                WORT
+                            </p>
+                        </div>
+
+                        <p id="roleSubHint" class="text-xs text-slate-200/80 mt-2 max-w-[240px]">
+                            Beschreibe das Wort geschickt, ohne es dem Imposter zu verraten!
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Aktions-Buttons unten -->
+            <div class="space-y-3">
+                <button 
+                    id="btnRevealWord" 
+                    onclick="revealCurrentRole()" 
+                    class="w-full py-4 rounded-2xl bg-violet-600 hover:bg-violet-500 active:scale-[0.98] text-white font-extrabold text-base tracking-wide shadow-xl shadow-violet-600/30 transition"
+                >
+                    👁️ WORT AUFDECKEN
+                </button>
+
+                <button 
+                    id="btnHideAndNext" 
+                    onclick="hideAndNextPlayer()" 
+                    class="hidden w-full py-4 rounded-2xl bg-slate-100 hover:bg-white active:scale-[0.98] text-slate-900 font-extrabold text-base tracking-wide shadow-xl transition"
+                >
+                    🙈 VERBERGEN & WEITER
+                </button>
+            </div>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- SCREEN 3: DISKUSSION & VOTING                             -->
+        <!-- ========================================================= -->
+        <main id="screen-discussion" class="hidden flex-1 flex flex-col justify-between gap-4 animate-screen">
+            
+            <!-- Startspieler Banner -->
+            <div class="bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-rose-500/20 border border-amber-500/40 rounded-3xl p-5 text-center shadow-lg">
+                <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold uppercase tracking-widest mb-1">
+                    Diskussionsrunde läuft
+                </span>
+                <h2 class="text-2xl font-black text-white">
+                    🎙️ <span id="startingPlayerName" class="text-amber-400">Spieler</span> beginnt!
+                </h2>
+                <p class="text-xs text-slate-300 mt-1">
+                    Reihum sagt jeder ein Hinweis-Wort. Findet den Imposter!
+                </p>
+            </div>
+
+            <!-- Optionaler Timer -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Diskussions-Timer</p>
+                    <p id="timerDisplay" class="text-2xl font-black font-mono text-white">03:00</p>
+                </div>
+                <div class="flex gap-2">
+                    <button id="timerToggleBtn" onclick="toggleTimer()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-400 border border-slate-700 transition">
+                        Start
+                    </button>
+                    <button onclick="resetTimer()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 border border-slate-700 transition">
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Verdächtigen-Liste (Interaktives Voting / Markieren) -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">🔍 Wen verdächtigt ihr?</h3>
+                    <span class="text-[11px] text-slate-400">Tippen zum Markieren</span>
+                </div>
+                <div id="suspectListContainer" class="grid grid-cols-1 gap-2 overflow-y-auto max-h-52 pr-1">
+                    <!-- Wird dynamisch befüllt -->
+                </div>
+            </div>
+
+            <!-- Spiel beenden & Imposter auflösen -->
+            <button 
+                onclick="endGameAndReveal()" 
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 active:scale-[0.98] text-white font-extrabold text-base tracking-wide shadow-xl shadow-rose-600/30 transition"
+            >
+                🚨 IMPOSTER AUFLÖSEN
+            </button>
+        </main>
+
+        <!-- ========================================================= -->
+        <!-- SCREEN 4: AUFLÖSUNG / SPIELENDE                           -->
+        <!-- ========================================================= -->
+        <main id="screen-end" class="hidden flex-1 flex flex-col justify-between gap-5 py-2 animate-screen">
+            
+            <div class="text-center mt-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold uppercase tracking-widest mb-2">
+                    Spiel beendet – Auflösung
+                </span>
+                <h2 class="text-xl font-bold text-slate-300">Der Imposter war...</h2>
+            </div>
+
+            <!-- Dramatische Imposter-Karte -->
+            <div class="bg-gradient-to-b from-rose-950/90 to-slate-900 border-2 border-rose-500 rounded-3xl p-6 text-center glow-imposter">
+                <div class="w-20 h-20 mx-auto rounded-full bg-rose-500/20 border border-rose-500/50 flex items-center justify-center text-4xl mb-3">
+                    🎭
+                </div>
+                <h3 id="endImposterName" class="text-4xl font-black text-white tracking-tight mb-2">
+                    IMPOSTER NAME
+                </h3>
+                <p class="text-xs font-semibold text-slate-400 mb-4">
+                    Kategorie: <span id="endCategoryName" class="text-violet-300">Thema</span>
+                </p>
+
+                <!-- Gegenüberstellung: Geheimes Wort vs. Tipp-Wort -->
+                <div class="grid grid-cols-2 gap-3 text-left mt-2">
+                    <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-3.5">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">
+                            Crewmate Wort
+                        </p>
+                        <p id="endSecretWord" class="text-lg font-extrabold text-white break-words">
+                            Wort
+                        </p>
+                    </div>
+                    <div class="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-3.5">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-rose-400 mb-1">
+                            Imposter Tipp
+                        </p>
+                        <p id="endTippWord" class="text-lg font-extrabold text-white break-words">
+                            Tipp
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Buttons für nächste Runde oder Hauptmenü -->
+            <div class="space-y-3 mt-auto">
+                <button 
+                    onclick="playNextRoundSamePlayers()" 
+                    class="w-full py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-[0.98] text-white font-extrabold text-base tracking-wide shadow-xl shadow-violet-600/25 transition"
+                >
+                    🔄 NÄCHSTE RUNDE (GLEICHE SPIELER)
+                </button>
+                <button 
+                    onclick="goToSetup()" 
+                    class="w-full py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 font-bold text-sm border border-slate-700 transition"
+                >
+                    ⚙️ Zurück zum Hauptmenü
+                </button>
+            </div>
+        </main>
+
+        <!-- Dezenter Footer -->
+        <footer class="text-center py-3 mt-2">
+            <p class="text-[11px] text-slate-500">Imposter Pass & Play • Optimiert für Smartphone & Browser</p>
+        </footer>
+    </div>
+
+    <!-- Custom Confirm Modal (für Zurück zum Menü während einer Runde) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl animate-screen">
+            <h3 class="text-lg font-bold text-white mb-2">Runde abbrechen?</h3>
+            <p class="text-sm text-slate-400 mb-5">Möchtest du das laufende Spiel wirklich beenden und zum Hauptmenü zurückkehren?</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm">
+                    Weiterspielen
+                </button>
+                <button onclick="forceReturnHome()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">
+                    Beenden
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. DATENBASIS: ALLE 12 KATEGORIEN (DEINE 6 ORIGINAL-DATEIEN + 6 NEUE)
+        // =========================================================================
+        const THEMES = {
+            autos: {
+                id: 'autos',
+                name: 'Autos',
+                icon: '🏎️',
+                words: [
+                    { word: 'Käfer', tipp: 'Oldtimer' },
+                    { word: 'Chiron', tipp: 'Rekord' },
+                    { word: 'Porsche', tipp: 'Sportwagen' },
+                    { word: 'Tesla', tipp: 'Elektroauto' },
+                    { word: 'G-Klasse', tipp: 'Geländewagen' },
+                    { word: 'Mustang', tipp: 'Muskelprotz' },
+                    { word: 'Ferrari', tipp: 'Luxus' },
+                    { word: 'Mini', tipp: 'Kompakt' },
+                    { word: 'Golf', tipp: 'Klassiker' },
+                    { word: 'Bulli', tipp: 'Kult' },
+                    { word: 'Hummer', tipp: 'Riesig' },
+                    { word: 'Trabi', tipp: 'Kultobjekt' },
+                    { word: 'Corvette', tipp: 'Amerikanisch' },
+                    { word: 'Land-Rover', tipp: 'Abenteuer' },
+                    { word: 'Smart', tipp: 'Winzig' },
+                    { word: 'Lamborghini', tipp: 'Auffällig' },
+                    { word: 'Rolls-Royce', tipp: 'Edel' },
+                    { word: 'Jeep', tipp: 'Offroad' },
+                    { word: 'Fiat', tipp: 'Kleinwagen' },
+                    { word: 'Aventador', tipp: 'V12' },
+                    { word: 'Maserati', tipp: 'Elegant' },
+                    { word: 'DeLorean', tipp: 'Zeitreise' },
+                    { word: 'Ente', tipp: 'Kultauto' },
+                    { word: 'Multipla', tipp: 'Eigenwillig' },
+                    { word: 'Cybertruck', tipp: 'Futuristisch' }
+                ]
+            },
+            personen: {
+                id: 'personen',
+                name: 'Berühmte Personen',
+                icon: '🌟',
+                words: [
+                    { word: 'Einstein', tipp: 'genial' },
+                    { word: 'Curie', tipp: 'bahnbrechend' },
+                    { word: 'Mozart', tipp: 'begnadet' },
+                    { word: 'Kahlo', tipp: 'ausdrucksstark' },
+                    { word: 'Beethoven', tipp: 'taub' },
+                    { word: 'Newton', tipp: 'schlau' },
+                    { word: 'Shakespeare', tipp: 'dichterisch' },
+                    { word: 'Cleopatra', tipp: 'mächtig' },
+                    { word: 'Napoleon', tipp: 'ehrgeizig' },
+                    { word: 'Gandhi', tipp: 'friedlich' },
+                    { word: 'Mandela', tipp: 'mutig' },
+                    { word: 'Monroe', tipp: 'glamourös' },
+                    { word: 'Elvis', tipp: 'legendär' },
+                    { word: 'Jackson', tipp: 'ikonisch' },
+                    { word: 'Messi', tipp: 'ballverliebt' },
+                    { word: 'Ronaldo', tipp: 'ehrgeizig' },
+                    { word: 'Jordan', tipp: 'überragend' },
+                    { word: 'Ali', tipp: 'schlagfertig' },
+                    { word: 'Jobs', tipp: 'visionär' },
+                    { word: 'Gates', tipp: 'reich' },
+                    { word: 'Musk', tipp: 'polarisierend' },
+                    { word: 'Merkel', tipp: 'besonnen' },
+                    { word: 'Schwarzenegger', tipp: 'muskulös' },
+                    { word: 'Chaplin', tipp: 'komisch' },
+                    { word: 'Disney', tipp: 'fantasievoll' }
+                ]
+            },
+            berufe: {
+                id: 'berufe',
+                name: 'Berufe',
+                icon: '💼',
+                words: [
+                    { word: 'Arzt', tipp: 'angesehen' },
+                    { word: 'Softwareentwickler', tipp: 'gefragt' },
+                    { word: 'Tischler', tipp: 'handwerklich' },
+                    { word: 'Lehrer', tipp: 'verantwortungsvoll' },
+                    { word: 'Grafikdesigner', tipp: 'kreativ' },
+                    { word: 'Feuerwehrmann', tipp: 'mutig' },
+                    { word: 'Pilot', tipp: 'präzise' },
+                    { word: 'Koch', tipp: 'kreativ' },
+                    { word: 'Anwalt', tipp: 'durchsetzungsstark' },
+                    { word: 'Architekt', tipp: 'visionär' },
+                    { word: 'Polizist', tipp: 'beschützend' },
+                    { word: 'Krankenpfleger', tipp: 'empathisch' },
+                    { word: 'Elektriker', tipp: 'technisch' },
+                    { word: 'Journalist', tipp: 'neugierig' },
+                    { word: 'Fotograf', tipp: 'detailverliebt' },
+                    { word: 'Steuerberater', tipp: 'genau' },
+                    { word: 'Bäcker', tipp: 'traditionell' },
+                    { word: 'Mechaniker', tipp: 'geschickt' },
+                    { word: 'Psychologe', tipp: 'einfühlsam' },
+                    { word: 'Apotheker', tipp: 'sorgfältig' },
+                    { word: 'Gärtner', tipp: 'naturverbunden' },
+                    { word: 'Friseur', tipp: 'stilbewusst' },
+                    { word: 'Erzieher', tipp: 'geduldig' },
+                    { word: 'Buchhalter', tipp: 'ordentlich' },
+                    { word: 'Flugbegleiter', tipp: 'weltgewandt' }
+                ]
+            },
+            jugendwoerter: {
+                id: 'jugendwoerter',
+                name: 'Jugendwörter',
+                icon: '🔥',
+                words: [
+                    { word: 'Cringe', tipp: 'peinlich' },
+                    { word: 'Rizz', tipp: 'Charisma' },
+                    { word: 'Slay', tipp: 'großartig' },
+                    { word: 'Lost', tipp: 'ahnungslos' },
+                    { word: 'Digga', tipp: 'Kumpel' },
+                    { word: 'Sus', tipp: 'verdächtig' },
+                    { word: 'Safe', tipp: 'sicher' },
+                    { word: 'Wild', tipp: 'krass' },
+                    { word: 'Bro', tipp: 'Bruder' },
+                    { word: 'Mashallah', tipp: 'wunderbar' },
+                    { word: 'Sheesh', tipp: 'beeindruckt' },
+                    { word: 'Wyld', tipp: 'verrückt' },
+                    { word: 'Bodenlos', tipp: 'unverschämt' },
+                    { word: 'Macher', tipp: 'Vorbild' },
+                    { word: 'Ehrenmann', tipp: 'respektabel' },
+                    { word: 'Gönnen', tipp: 'vergönnen' },
+                    { word: 'Flexen', tipp: 'angeben' },
+                    { word: 'Chillen', tipp: 'entspannen' },
+                    { word: 'Vibe', tipp: 'Stimmung' },
+                    { word: 'No-Cap', tipp: 'ungelogen' },
+                    { word: 'Aura', tipp: 'Ausstrahlung' },
+                    { word: 'NPC', tipp: 'unscheinbar' },
+                    { word: 'Delulu', tipp: 'realitätsfern' },
+                    { word: 'Side-Eye', tipp: 'misstrauisch' },
+                    { word: 'Goofy', tipp: 'tollpatschig' }
+                ]
+            },
+            spicy: {
+                id: 'spicy',
+                name: 'Spicy (18+)',
+                icon: '🌶️',
+                words: [
+                    { word: 'Flirt', tipp: 'verführerisch' },
+                    { word: 'Kuss', tipp: 'leidenschaftlich' },
+                    { word: 'Vorspiel', tipp: 'sinnlich' },
+                    { word: 'Orgasmus', tipp: 'ekstatisch' },
+                    { word: 'Libido', tipp: 'lustvoll' },
+                    { word: 'Erotik', tipp: 'reizvoll' },
+                    { word: 'Fetisch', tipp: 'speziell' },
+                    { word: 'Kamasutra', tipp: 'akrobatisch' },
+                    { word: 'Quickie', tipp: 'spontan' },
+                    { word: 'Kuscheln', tipp: 'zärtlich' },
+                    { word: 'One-Night-Stand', tipp: 'unverbindlich' },
+                    { word: 'Erektionsstörung', tipp: 'hemmend' },
+                    { word: 'Kondom', tipp: 'schützend' },
+                    { word: 'Gleitgel', tipp: 'geschmeidig' },
+                    { word: 'Dessous', tipp: 'reizend' },
+                    { word: 'Affäre', tipp: 'heimlich' },
+                    { word: 'Swinger', tipp: 'offen' },
+                    { word: 'Knutschen', tipp: 'innig' },
+                    { word: 'Fantasie', tipp: 'anregend' },
+                    { word: 'Höhepunkt', tipp: 'intensiv' },
+                    { word: 'Stöhnen', tipp: 'lustvoll' },
+                    { word: 'Zungenkuss', tipp: 'feucht' },
+                    { word: 'Knistern', tipp: 'elektrisierend' },
+                    { word: 'Verführung', tipp: 'lockend' },
+                    { word: 'Intimität', tipp: 'vertraut' }
+                ]
+            },
+            staedte: {
+                id: 'staedte',
+                name: 'Städte',
+                icon: '🏙️',
+                words: [
+                    { word: 'Wien', tipp: 'kaiserlich' },
+                    { word: 'Paris', tipp: 'romantisch' },
+                    { word: 'Rom', tipp: 'historisch' },
+                    { word: 'Tokio', tipp: 'futuristisch' },
+                    { word: 'New-York', tipp: 'pulsierend' },
+                    { word: 'London', tipp: 'vielfältig' },
+                    { word: 'Berlin', tipp: 'kreativ' },
+                    { word: 'Venedig', tipp: 'wasserreich' },
+                    { word: 'Barcelona', tipp: 'sonnig' },
+                    { word: 'Amsterdam', tipp: 'grachtenreich' },
+                    { word: 'Prag', tipp: 'golden' },
+                    { word: 'Istanbul', tipp: 'verbindend' },
+                    { word: 'Dubai', tipp: 'luxuriös' },
+                    { word: 'Sydney', tipp: 'sonnig' },
+                    { word: 'Rio', tipp: 'lebensfroh' },
+                    { word: 'Kairo', tipp: 'geschichtsträchtig' },
+                    { word: 'Athen', tipp: 'antik' },
+                    { word: 'Zürich', tipp: 'wohlhabend' },
+                    { word: 'München', tipp: 'gemütlich' },
+                    { word: 'Hamburg', tipp: 'maritim' },
+                    { word: 'Salzburg', tipp: 'musikalisch' },
+                    { word: 'Mailand', tipp: 'modisch' },
+                    { word: 'Lissabon', tipp: 'hügelig' },
+                    { word: 'Reykjavik', tipp: 'vulkanisch' },
+                    { word: 'Las-Vegas', tipp: 'schillernd' }
+                ]
+            },
+            tiere: {
+                id: 'tiere',
+                name: 'Tiere',
+                icon: '🦁',
+                words: [
+                    { word: 'Chamäleon', tipp: 'tarnen' },
+                    { word: 'Faultier', tipp: 'langsam' },
+                    { word: 'Pinguin', tipp: 'watscheln' },
+                    { word: 'Gepard', tipp: 'sprinter' },
+                    { word: 'Oktopus', tipp: 'tentakel' },
+                    { word: 'Fledermaus', tipp: 'echolot' },
+                    { word: 'Flamingo', tipp: 'rosa' },
+                    { word: 'Känguru', tipp: 'beutel' },
+                    { word: 'Igel', tipp: 'stachelig' },
+                    { word: 'Delfin', tipp: 'intelligent' },
+                    { word: 'Eule', tipp: 'nachtaktiv' },
+                    { word: 'Koala', tipp: 'eukalyptus' },
+                    { word: 'Krokodil', tipp: 'lauernd' },
+                    { word: 'Pfau', tipp: 'eitel' },
+                    { word: 'Biber', tipp: 'staudamm' },
+                    { word: 'Kolibri', tipp: 'schwirrend' },
+                    { word: 'Wal', tipp: 'gigantisch' },
+                    { word: 'Skorpion', tipp: 'giftstachel' },
+                    { word: 'Panda', tipp: 'bambus' },
+                    { word: 'Hyäne', tipp: 'lachend' }
+                ]
+            },
+            essen: {
+                id: 'essen',
+                name: 'Essen & Trinken',
+                icon: '🍕',
+                words: [
+                    { word: 'Pizza', tipp: 'rund' },
+                    { word: 'Espresso', tipp: 'stark' },
+                    { word: 'Croissant', tipp: 'blättrig' },
+                    { word: 'Sushi', tipp: 'gerollt' },
+                    { word: 'Döner', tipp: 'drehspieß' },
+                    { word: 'Fondue', tipp: 'geschmolzen' },
+                    { word: 'Brezel', tipp: 'verschlungen' },
+                    { word: 'Tiramisu', tipp: 'geschichtet' },
+                    { word: 'Chili', tipp: 'feurig' },
+                    { word: 'Spaghetti', tipp: 'lang' },
+                    { word: 'Matcha', tipp: 'grün' },
+                    { word: 'Avocado', tipp: 'kernig' },
+                    { word: 'Popcorn', tipp: 'gepufft' },
+                    { word: 'Lasagne', tipp: 'überbacken' },
+                    { word: 'Currywurst', tipp: 'würzig' },
+                    { word: 'Waffel', tipp: 'kariert' },
+                    { word: 'Knoblauch', tipp: 'intensiv' },
+                    { word: 'Champagner', tipp: 'prickelnd' },
+                    { word: 'Kaiserschmarrn', tipp: 'zerrupft' },
+                    { word: 'Ramen', tipp: 'brühe' }
+                ]
+            },
+            filme: {
+                id: 'filme',
+                name: 'Filme & Serien',
+                icon: '🎬',
+                words: [
+                    { word: 'Titanic', tipp: 'Eisberg' },
+                    { word: 'Matrix', tipp: 'Simulation' },
+                    { word: 'Harry-Potter', tipp: 'Zaubern' },
+                    { word: 'Inception', tipp: 'Träume' },
+                    { word: 'Star-Wars', tipp: 'Galaxis' },
+                    { word: 'Breaking-Bad', tipp: 'Chemie' },
+                    { word: 'Stranger-Things', tipp: 'Parallelwelt' },
+                    { word: 'Jurassic-Park', tipp: 'Urzeit' },
+                    { word: 'Avatar', tipp: 'Blau' },
+                    { word: 'Der-Pate', tipp: 'Familie' },
+                    { word: 'Squid-Game', tipp: 'Kinderspiele' },
+                    { word: 'Joker', tipp: 'Lachen' },
+                    { word: 'Interstellar', tipp: 'Wurmloch' },
+                    { word: 'Shrek', tipp: 'Sumpf' },
+                    { word: 'Haus-des-Geldes', tipp: 'Masken' },
+                    { word: 'Herr-der-Ringe', tipp: 'Schmuckstück' },
+                    { word: 'Batman', tipp: 'Dunkelheit' },
+                    { word: 'Game-of-Thrones', tipp: 'Winter' },
+                    { word: 'Forrest-Gump', tipp: 'Laufen' },
+                    { word: 'Simpsons', tipp: 'Gelb' }
+                ]
+            },
+            sport: {
+                id: 'sport',
+                name: 'Sport',
+                icon: '⚽',
+                words: [
+                    { word: 'Tennis', tipp: 'Filzball' },
+                    { word: 'Boxen', tipp: 'Handschuhe' },
+                    { word: 'Surfen', tipp: 'Welle' },
+                    { word: 'Schach', tipp: 'Strategie' },
+                    { word: 'Skifahren', tipp: 'Piste' },
+                    { word: 'Golf', tipp: 'Einlochen' },
+                    { word: 'Basketball', tipp: 'Korb' },
+                    { word: 'Eishockey', tipp: 'Puck' },
+                    { word: 'Bogenschießen', tipp: 'Zielen' },
+                    { word: 'Klettern', tipp: 'Gipfel' },
+                    { word: 'Schwimmen', tipp: 'Bahnen' },
+                    { word: 'Marathon', tipp: 'Ausdauer' },
+                    { word: 'Fechten', tipp: 'Klinge' },
+                    { word: 'Volleyball', tipp: 'Netz' },
+                    { word: 'Turnen', tipp: 'Beweglich' },
+                    { word: 'Formel-1', tipp: 'Boxenstopp' },
+                    { word: 'Judo', tipp: 'Gürtel' },
+                    { word: 'Snowboard', tipp: 'Halfpipe' },
+                    { word: 'Darts', tipp: 'Scheibe' },
+                    { word: 'Rudern', tipp: 'Takt' }
+                ]
+            },
+            videospiele: {
+                id: 'videospiele',
+                name: 'Videospiele',
+                icon: '🎮',
+                words: [
+                    { word: 'Minecraft', tipp: 'Blöcke' },
+                    { word: 'Tetris', tipp: 'Stapeln' },
+                    { word: 'Super-Mario', tipp: 'Klempner' },
+                    { word: 'GTA', tipp: 'Gangster' },
+                    { word: 'Fortnite', tipp: 'Insel' },
+                    { word: 'Pokemon', tipp: 'Sammeln' },
+                    { word: 'Zelda', tipp: 'Abenteuer' },
+                    { word: 'FIFA', tipp: 'Rasen' },
+                    { word: 'Among-Us', tipp: 'Raumschiff' },
+                    { word: 'Pac-Man', tipp: 'Labyrinth' },
+                    { word: 'Sims', tipp: 'Alltag' },
+                    { word: 'Call-of-Duty', tipp: 'Gefecht' },
+                    { word: 'League-of-Legends', tipp: 'Arena' },
+                    { word: 'Mario-Kart', tipp: 'Bananenschale' },
+                    { word: 'Counter-Strike', tipp: 'Taktik' },
+                    { word: 'Cyberpunk', tipp: 'Neon' },
+                    { word: 'Skyrim', tipp: 'Drachen' },
+                    { word: 'Animal-Crossing', tipp: 'Nachbarn' },
+                    { word: 'Witcher', tipp: 'Monsterjäger' },
+                    { word: 'Roblox', tipp: 'Baukasten' }
+                ]
+            },
+            orte: {
+                id: 'orte',
+                name: 'Orte & Gebäude',
+                icon: '🏛️',
+                words: [
+                    { word: 'Kino', tipp: 'Leinwand' },
+                    { word: 'Museum', tipp: 'Ausstellen' },
+                    { word: 'Leuchtturm', tipp: 'Küste' },
+                    { word: 'Krankenhaus', tipp: 'Heilung' },
+                    { word: 'Flughafen', tipp: 'Abflug' },
+                    { word: 'Bibliothek', tipp: 'Leise' },
+                    { word: 'Gefängnis', tipp: 'Gitter' },
+                    { word: 'Freizeitpark', tipp: 'Adrenalin' },
+                    { word: 'Friedhof', tipp: 'Stille' },
+                    { word: 'Stadion', tipp: 'Jubel' },
+                    { word: 'Casino', tipp: 'Einsatz' },
+                    { word: 'Iglu', tipp: 'Eis' },
+                    { word: 'Wolkenkratzer', tipp: 'Höhe' },
+                    { word: 'Bunker', tipp: 'Schutz' },
+                    { word: 'Baumhaus', tipp: 'Äste' },
+                    { word: 'U-Bahn', tipp: 'Unterirdisch' },
+                    { word: 'Schloss', tipp: 'Adel' },
+                    { word: 'Sauna', tipp: 'Schwitzen' },
+                    { word: 'Zirkus', tipp: 'Manege' },
+                    { word: 'Observatorium', tipp: 'Sterne' }
+                ]
+            }
+        };
+
+        // =========================================================================
+        // 2. SPIELZUSTAND (STATE)
+        // =========================================================================
+        let state = {
+            players: ['Alex', 'Lena', 'Max', 'Sophie'],
+            selectedThemeIds: new Set(['jugendwoerter', 'autos', 'berufe', 'staedte']),
+            // Laufende Runde
+            currentTurnIndex: 0,
+            imposterIndex: -1,
+            startingPlayerIndex: -1,
+            currentWordObj: { word: '', tipp: '', categoryName: '' },
+            usedWords: new Set(),
+            suspectedPlayerIndices: new Set(),
+            // Timer
+            timerSeconds: 180,
+            timerInterval: null,
+            timerRunning: false
+        };
+
+        // =========================================================================
+        // 3. INITIALISIERUNG & LOCALSTORAGE
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPlayersFromStorage();
+            renderPlayerList();
+            renderThemeGrid();
+        });
+
+        function loadPlayersFromStorage() {
+            try {
+                const saved = localStorage.getItem('imposter_players_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length >= 1) {
+                        state.players = parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('LocalStorage nicht verfügbar:', e);
+            }
+        }
+
+        function savePlayersToStorage() {
+            try {
+                localStorage.setItem('imposter_players_v1', JSON.stringify(state.players));
+            } catch (e) {
+                // Ignorieren falls blockiert
+            }
+        }
+
+        // =========================================================================
+        // 4. HILFSFUNKTIONEN (TOAST & SCREEN-WECHSEL)
+        // =========================================================================
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            const text = document.getElementById('toastMessage');
+            text.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                hideToast();
+            }, 3500);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBox').classList.add('hidden');
+        }
+
+        function switchScreen(screenId) {
+            hideToast();
+            const screens = ['screen-setup', 'screen-reveal', 'screen-discussion', 'screen-end'];
+            screens.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const target = document.getElementById(screenId);
+            target.classList.remove('hidden');
+
+            const homeBtn = document.getElementById('headerHomeBtn');
+            if (screenId === 'screen-setup') {
+                homeBtn.classList.add('hidden');
+            } else {
+                homeBtn.classList.remove('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 5. SETUP: SPIELER & MEHRFACH-THEMEN VERWALTEN
+        // =========================================================================
+        function addPlayer() {
+            const input = document.getElementById('newPlayerInput');
+            const name = input.value.trim();
+
+            if (!name) {
+                showToast('Bitte gib einen Spielernamen ein.');
+                return;
+            }
+            if (state.players.some(p => p.toLowerCase() === name.toLowerCase())) {
+                showToast('Dieser Name existiert bereits!');
+                return;
+            }
+            if (state.players.length >= 20) {
+                showToast('Maximal 20 Spieler möglich.');
+                return;
+            }
+
+            state.players.push(name);
+            input.value = '';
+            savePlayersToStorage();
+            renderPlayerList();
+        }
+
+        function removePlayer(index) {
+            state.players.splice(index, 1);
+            savePlayersToStorage();
+            renderPlayerList();
+        }
+
+        function renderPlayerList() {
+            const container = document.getElementById('playerListContainer');
+            const badge = document.getElementById('playerCountBadge');
+            badge.textContent = state.players.length;
+
+            if (state.players.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 italic py-2">Noch keine Spieler hinzugefügt...</p>`;
+                return;
+            }
+
+            container.innerHTML = state.players.map((player, idx) => `
+                <div class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-xl bg-slate-800 border border-slate-700/80 text-sm font-semibold text-slate-200">
+                    <span>${escapeHtml(player)}</span>
+                    <button 
+                        onclick="removePlayer(${idx})" 
+                        aria-label="Spieler entfernen"
+                        class="w-5 h-5 rounded-lg bg-slate-700/80 hover:bg-rose-500/80 text-slate-300 hover:text-white flex items-center justify-center text-xs transition"
+                    >
+                        &times;
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renderThemeGrid() {
+            const grid = document.getElementById('themeGrid');
+            const themeKeys = Object.keys(THEMES);
+
+            grid.innerHTML = themeKeys.map(key => {
+                const t = THEMES[key];
+                const isSelected = state.selectedThemeIds.has(key);
+                const activeClasses = isSelected
+                    ? 'bg-violet-600/25 border-violet-500 ring-2 ring-violet-500/30 text-white'
+                    : 'bg-slate-800/70 border-slate-700/70 hover:bg-slate-800 text-slate-300';
+
+                return `
+                    <button 
+                        onclick="toggleTheme('${key}')"
+                        class="flex items-center gap-2.5 p-3 rounded-2xl border text-left transition active:scale-[0.98] ${activeClasses}"
+                    >
+                        <span class="text-2xl">${t.icon}</span>
+                        <div class="overflow-hidden flex-1">
+                            <p class="text-xs font-bold truncate">${escapeHtml(t.name)}</p>
+                            <p class="text-[10px] text-slate-400">${t.words.length} Begriffe</p>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            updateWordCountDisplay();
+        }
+
+        function toggleTheme(themeId) {
+            if (state.selectedThemeIds.has(themeId)) {
+                state.selectedThemeIds.delete(themeId);
+            } else {
+                state.selectedThemeIds.add(themeId);
+            }
+            renderThemeGrid();
+        }
+
+        function selectAllThemes(selectAll) {
+            if (selectAll) {
+                Object.keys(THEMES).forEach(key => state.selectedThemeIds.add(key));
+            } else {
+                state.selectedThemeIds.clear();
+            }
+            renderThemeGrid();
+        }
+
+        function updateWordCountDisplay() {
+            const label = document.getElementById('selectedThemeWordCount');
+            let totalWords = 0;
+            state.selectedThemeIds.forEach(id => {
+                if (THEMES[id]) totalWords += THEMES[id].words.length;
+            });
+            label.textContent = `${state.selectedThemeIds.size} Themen (${totalWords} Wörter)`;
+            label.className = totalWords > 0
+                ? 'text-xs text-emerald-400 font-semibold'
+                : 'text-xs text-rose-400 font-semibold';
+        }
+
+        // Eigene .txt Datei einlesen (Format: "Wort Tipp" pro Zeile) -> wird als eigenes Thema hinzugefügt!
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split(/\r?\n/);
+                const parsedWords = [];
+
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed) continue;
+                    const parts = trimmed.split(/\s+/);
+                    if (parts.length >= 2) {
+                        const tipp = parts.pop();
+                        const word = parts.join(' ');
+                        parsedWords.push({ word, tipp });
+                    }
+                }
+
+                if (parsedWords.length === 0) {
+                    showToast('Keine gültigen Zeilen (Format: Wort Tipp) in der Datei gefunden.');
+                    return;
+                }
+
+                const cleanTitle = file.name.replace(/\.txt$/i, '');
+                const customId = 'custom_' + Date.now();
+
+                THEMES[customId] = {
+                    id: customId,
+                    name: cleanTitle,
+                    icon: '📄',
+                    words: parsedWords
+                };
+
+                state.selectedThemeIds.add(customId);
+                document.getElementById('customFileName').textContent = `Hinzugefügt: ${cleanTitle} (${parsedWords.length})`;
+                renderThemeGrid();
+                showToast(`"${cleanTitle}" als Thema hinzugefügt!`);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =========================================================================
+        // 6. SPIELSTART & PASS-AND-PLAY LOGIK
+        // =========================================================================
+        function startGame() {
+            if (state.players.length < 3) {
+                showToast('Ihr braucht mindestens 3 Spieler für Imposter!');
+                return;
+            }
+            if (state.selectedThemeIds.size === 0) {
+                showToast('Bitte wähle mindestens ein Thema aus!');
+                return;
+            }
+
+            // Gemeinsamen Wort-Pool aus allen gewählten Themen bauen
+            let combinedPool = [];
+            state.selectedThemeIds.forEach(themeId => {
+                const theme = THEMES[themeId];
+                if (theme) {
+                    theme.words.forEach(entry => {
+                        combinedPool.push({
+                            word: entry.word,
+                            tipp: entry.tipp,
+                            categoryName: theme.name,
+                            uniqueKey: `${themeId}_${entry.word}`
+                        });
+                    });
+                }
+            });
+
+            // Bereits gespielte Wörter ausfiltern, falls noch ungespielte übrig sind
+            let availablePool = combinedPool.filter(item => !state.usedWords.has(item.uniqueKey));
+            if (availablePool.length === 0) {
+                state.usedWords.clear();
+                availablePool = combinedPool;
+            }
+
+            const chosen = availablePool[Math.floor(Math.random() * availablePool.length)];
+            state.usedWords.add(chosen.uniqueKey);
+            state.currentWordObj = chosen;
+
+            // Zufälliger Imposter & zufälliger Startspieler
+            state.imposterIndex = Math.floor(Math.random() * state.players.length);
+            state.startingPlayerIndex = Math.floor(Math.random() * state.players.length);
+            state.currentTurnIndex = 0;
+            state.suspectedPlayerIndices.clear();
+
+            prepareRevealCardForCurrentPlayer();
+            switchScreen('screen-reveal');
+        }
+
+        function prepareRevealCardForCurrentPlayer() {
+            const total = state.players.length;
+            const current = state.currentTurnIndex;
+            const playerName = state.players[current];
+            const isImposter = (current === state.imposterIndex);
+
+            // Karte sicher zurückdrehen (ohne Animation beim Reset)
+            const flipCard = document.getElementById('roleFlipCard');
+            flipCard.style.transition = 'none';
+            flipCard.classList.remove('is-flipped');
+            void flipCard.offsetWidth;
+            flipCard.style.transition = '';
+
+            // Texte setzen
+            document.getElementById('revealProgressText').textContent = `Spieler ${current + 1} von ${total}`;
+            document.getElementById('currentRevealPlayerName').textContent = playerName;
+
+            const cardBack = document.getElementById('roleCardBack');
+            const badgeIcon = document.getElementById('roleBadgeIcon');
+            const titleText = document.getElementById('roleTitleText');
+            const wordLabel = document.getElementById('roleWordLabel');
+            const secretWordEl = document.getElementById('roleSecretWord');
+            const subHint = document.getElementById('roleSubHint');
+
+            if (isImposter) {
+                cardBack.className = 'flip-card-back bg-gradient-to-b from-rose-900 to-slate-950 border-2 border-rose-500 shadow-2xl flex flex-col items-center justify-center p-6 text-center glow-imposter';
+                badgeIcon.className = 'w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl mb-3 shadow-lg';
+                badgeIcon.textContent = '🎭';
+                titleText.className = 'text-xs font-black uppercase tracking-widest text-rose-400 mb-2';
+                titleText.textContent = 'DU BIST DER IMPOSTER!';
+                wordLabel.textContent = 'Dein Tipp-Wort';
+                secretWordEl.textContent = state.currentWordObj.tipp;
+                subHint.textContent = 'Du kennst das geheime Wort nicht! Nutze deinen Tipp, um unentdeckt zu bleiben.';
+            } else {
+                cardBack.className = 'flip-card-back bg-gradient-to-b from-emerald-900 to-slate-950 border-2 border-emerald-500 shadow-2xl flex flex-col items-center justify-center p-6 text-center glow-crewmate';
+                badgeIcon.className = 'w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl mb-3 shadow-lg';
+                badgeIcon.textContent = '🛡️';
+                titleText.className = 'text-xs font-black uppercase tracking-widest text-emerald-400 mb-2';
+                titleText.textContent = 'DU BIST CREWMATE';
+                wordLabel.textContent = 'Geheimes Wort';
+                secretWordEl.textContent = state.currentWordObj.word;
+                subHint.textContent = 'Beschreibe das Wort mit einem Begriff – aber nicht zu offensichtlich!';
+            }
+
+            document.getElementById('btnRevealWord').classList.remove('hidden');
+            document.getElementById('btnHideAndNext').classList.add('hidden');
+        }
+
+        function revealCurrentRole() {
+            document.getElementById('roleFlipCard').classList.add('is-flipped');
+            document.getElementById('btnRevealWord').classList.add('hidden');
+            document.getElementById('btnHideAndNext').classList.remove('hidden');
+        }
+
+        function hideAndNextPlayer() {
+            document.getElementById('roleFlipCard').classList.remove('is-flipped');
+
+            state.currentTurnIndex++;
+            if (state.currentTurnIndex < state.players.length) {
+                setTimeout(() => {
+                    prepareRevealCardForCurrentPlayer();
+                }, 220);
+            } else {
+                setTimeout(() => {
+                    startDiscussionPhase();
+                }, 220);
+            }
+        }
+
+        // =========================================================================
+        // 7. DISKUSSIONSPHASE, TIMER & VERDÄCHTIGEN-LISTE
+        // =========================================================================
+        function startDiscussionPhase() {
+            document.getElementById('startingPlayerName').textContent = state.players[state.startingPlayerIndex];
+            resetTimer();
+            renderSuspectList();
+            switchScreen('screen-discussion');
+        }
+
+        function renderSuspectList() {
+            const container = document.getElementById('suspectListContainer');
+            container.innerHTML = state.players.map((player, idx) => {
+                const isSuspect = state.suspectedPlayerIndices.has(idx);
+                const rowStyle = isSuspect
+                    ? 'bg-rose-500/20 border-rose-500 text-white'
+                    : 'bg-slate-800/70 border-slate-700/70 text-slate-200 hover:bg-slate-800';
+
+                return `
+                    <button 
+                        onclick="toggleSuspect(${idx})"
+                        class="w-full flex items-center justify-between px-4 py-3 rounded-2xl border transition active:scale-[0.99] ${rowStyle}"
+                    >
+                        <div class="flex items-center gap-3">
+                            <span class="w-7 h-7 rounded-full bg-slate-700/90 text-xs font-bold flex items-center justify-center">
+                                ${idx + 1}
+                            </span>
+                            <span class="font-bold text-sm">${escapeHtml(player)}</span>
+                        </div>
+                        <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg ${isSuspect ? 'bg-rose-500 text-white' : 'bg-slate-700/60 text-slate-400'}">
+                            ${isSuspect ? '🚨 Verdächtig' : 'Unauffällig'}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleSuspect(idx) {
+            if (state.suspectedPlayerIndices.has(idx)) {
+                state.suspectedPlayerIndices.delete(idx);
+            } else {
+                state.suspectedPlayerIndices.add(idx);
+            }
+            renderSuspectList();
+        }
+
+        // Timer-Funktionen
+        function updateTimerDisplay() {
+            const mins = Math.floor(state.timerSeconds / 60).toString().padStart(2, '0');
+            const secs = (state.timerSeconds % 60).toString().padStart(2, '0');
+            const display = document.getElementById('timerDisplay');
+            display.textContent = `${mins}:${secs}`;
+
+            if (state.timerSeconds <= 15 && state.timerSeconds > 0) {
+                display.classList.add('text-rose-400');
+            } else {
+                display.classList.remove('text-rose-400');
+            }
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('timerToggleBtn');
+            if (state.timerRunning) {
+                clearInterval(state.timerInterval);
+                state.timerRunning = false;
+                btn.textContent = 'Weiter';
+                btn.className = 'px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-400 border border-slate-700 transition';
+            } else {
+                if (state.timerSeconds <= 0) state.timerSeconds = 180;
+                state.timerRunning = true;
+                btn.textContent = 'Pause';
+                btn.className = 'px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-400 border border-slate-700 transition';
+
+                state.timerInterval = setInterval(() => {
+                    state.timerSeconds--;
+                    updateTimerDisplay();
+                    if (state.timerSeconds <= 0) {
+                        clearInterval(state.timerInterval);
+                        state.timerRunning = false;
+                        btn.textContent = 'Start';
+                        showToast('⏰ Die Zeit ist abgelaufen! Stimmt jetzt ab!');
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(state.timerInterval);
+            state.timerRunning = false;
+            state.timerSeconds = 180;
+            updateTimerDisplay();
+            const btn = document.getElementById('timerToggleBtn');
+            btn.textContent = 'Start';
+            btn.className = 'px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-400 border border-slate-700 transition';
+        }
+
+        // =========================================================================
+        // 8. SPIELENDE & AUFLÖSUNG
+        // =========================================================================
+        function endGameAndReveal() {
+            clearInterval(state.timerInterval);
+            state.timerRunning = false;
+
+            document.getElementById('endImposterName').textContent = state.players[state.imposterIndex];
+            document.getElementById('endCategoryName').textContent = state.currentWordObj.categoryName;
+            document.getElementById('endSecretWord').textContent = state.currentWordObj.word;
+            document.getElementById('endTippWord').textContent = state.currentWordObj.tipp;
+
+            switchScreen('screen-end');
+        }
+
+        function playNextRoundSamePlayers() {
+            startGame();
+        }
+
+        function goToSetup() {
+            clearInterval(state.timerInterval);
+            state.timerRunning = false;
+            switchScreen('screen-setup');
+        }
+
+        function confirmReturnHome() {
+            if (!document.getElementById('screen-end').classList.contains('hidden')) {
+                goToSetup();
+                return;
+            }
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function forceReturnHome() {
+            closeConfirmModal();
+            goToSetup();
+        }
+
+        // XSS-Schutz für Spielernamen
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
